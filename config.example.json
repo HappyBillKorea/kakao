@@ -1,0 +1,9 @@
+{
+  "chatListUrl": "https://business.kakao.com/_채널ID/chats",
+  "channelName": "",
+  "timezone": "Asia/Seoul",
+  "overdueHours": 24,
+  "staleMinutes": 120,
+  "humanWaitMinutes": 15,
+  "browserChannel": ""
+}

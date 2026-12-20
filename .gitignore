@@ -1,0 +1,9 @@
+node_modules/
+
+# 로그인 세션이 들어 있는 브라우저 프로필. 절대 커밋하거나 공유하지 않는다.
+.browser-profile/
+
+# 채널별 설정과 수집 결과(집계 숫자). 저장소에 올리지 않는다.
+config.json
+data/
+out/

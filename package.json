@@ -1,0 +1,20 @@
+{
+  "name": "kakao-channel-board",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "카카오톡 채널 관리자센터 1:1 채팅 고객응대 현황판 (읽기 전용)",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "login": "node src/cli.js login",
+    "collect": "node src/cli.js collect",
+    "dashboard": "node src/cli.js dashboard",
+    "probe": "node src/cli.js probe",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}

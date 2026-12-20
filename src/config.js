@@ -25,6 +25,16 @@ export const DEFAULTS = {
   extraAuthTextPatterns: ['추가\\s*인증', '2단계\\s*인증', '인증\\s*번호', '인증\\s*요청', '인증을\\s*완료', '카카오톡으로\\s*인증'],
   emptyStateTextPatterns: ['(채팅|상담|대화|내역|결과|목록|채팅방|메시지)[^.\\n]{0,15}없(습니다|어요|음)'],
   errorTextPatterns: ['오류가 발생했어요', '오류가 발생했습니다', '페이지를 찾을 수 없'],
+  // 화면에 이 문구가 보이면 "이상 접속 경고"로 보고 즉시 멈춘다. 경고를 넘기거나 닫으려 하지 않는다.
+  abnormalTextPatterns: [
+    '비정상적인\\s*(접근|접속|활동|요청|로그인|이용)',
+    '이상\\s*(접속|징후|로그인)',
+    '자동화된\\s*(접근|접속|프로그램|요청)',
+    '(접근|접속|이용)이\\s*(일시적으로\\s*)?(제한|차단)',
+    '보호\\s*조치',
+    '로봇이\\s*아닙니다',
+    '자동\\s*입력\\s*방지',
+  ],
 
   // 상태별 필터. labels 는 관리자센터 화면에 보이는 필터 이름 후보다.
   // url 을 적으면 필터를 누르는 대신 그 주소로 바로 이동한다.
@@ -43,6 +53,8 @@ export const DEFAULTS = {
     row: '', // 채팅 목록의 한 줄
     rowKeyAttr: '', // 줄마다 고유한 값이 들어 있는 속성 이름 (예: data-chat-id)
     rowTime: '', // 줄 안에서 마지막 메시지 시각이 적힌 요소
+    rowName: '', // 줄 안에서 고객 이름이 적힌 요소 (분석 전에 이름을 가리는 데만 쓴다)
+    rowPreview: '', // 줄 안에서 마지막 메시지 미리보기가 적힌 요소 (문의 유형 분류에만 쓰고 저장하지 않는다)
     filterOpener: '', // 필터 드롭다운을 여는 버튼
     nextButton: '', // 다음 페이지 또는 더보기 버튼
     emptyState: '', // 목록이 비었을 때 나오는 안내 요소
@@ -75,7 +87,7 @@ export const DEFAULTS = {
   },
 };
 
-function merge(base, over) {
+export function merge(base, over) {
   if (over === undefined || over === null) return base;
   if (Array.isArray(base) || typeof base !== 'object' || base === null) return over;
   const out = { ...base };
@@ -93,7 +105,7 @@ export function resolveConfig(user = {}, root = process.cwd()) {
   for (const k of STATUS_KEYS) {
     if (!cfg.statuses[k] || !Array.isArray(cfg.statuses[k].labels)) throw new ConfigError(`config.statuses.${k}.labels 가 없습니다.`);
   }
-  for (const k of ['loginUrlPatterns', 'extraAuthTextPatterns', 'emptyStateTextPatterns', 'errorTextPatterns']) {
+  for (const k of ['loginUrlPatterns', 'extraAuthTextPatterns', 'emptyStateTextPatterns', 'errorTextPatterns', 'abnormalTextPatterns']) {
     for (const p of cfg[k]) {
       try {
         new RegExp(p);
@@ -110,7 +122,8 @@ export function loadConfig(file = 'config.json', root = process.cwd()) {
   let user = {};
   if (fs.existsSync(full)) {
     try {
-      user = JSON.parse(fs.readFileSync(full, 'utf8'));
+      // 메모장이 붙이는 BOM 이 있어도 읽는다.
+      user = JSON.parse(fs.readFileSync(full, 'utf8').replace(/^\uFEFF/, ''));
     } catch (e) {
       throw new ConfigError(`${file} 을(를) 읽지 못했습니다: ${e.message}`);
     }

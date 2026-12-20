@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { STATUS_KEYS } from './config.js';
 import { addDays, dayKey } from './timeparse.js';
+import { CATEGORY_KEYS, TOPIC_KEYS } from './analysis.js';
 
 const PRECISIONS = ['exact', 'minute', 'hour', 'day', 'unknown'];
 const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
@@ -38,13 +39,23 @@ export function sanitizeSnapshot(snap) {
     timezone: str(snap.timezone, 40),
     counts,
     displayed,
-    unanswered: (Array.isArray(snap.unanswered) ? snap.unanswered : []).map((it) => ({
-      status: 'unanswered',
-      unread: it.unread === true,
-      lastMessageAt: isoOrNull(it.lastMessageAt),
-      lastMessageAtLatest: isoOrNull(it.lastMessageAtLatest),
-      precision: PRECISIONS.includes(it.precision) ? it.precision : 'unknown',
-    })),
+    unanswered: (Array.isArray(snap.unanswered) ? snap.unanswered : []).map((it) => {
+      const out = {
+        status: 'unanswered',
+        unread: it.unread === true,
+        lastMessageAt: isoOrNull(it.lastMessageAt),
+        lastMessageAtLatest: isoOrNull(it.lastMessageAtLatest),
+        precision: PRECISIONS.includes(it.precision) ? it.precision : 'unknown',
+      };
+      // 문의 분류 결과. 이 프로그램이 정한 고정 라벨만 받고, 메시지 내용은 받지 않는다.
+      if (CATEGORY_KEYS.includes(it.category)) {
+        out.category = it.category;
+        out.topic = TOPIC_KEYS.includes(it.topic) ? it.topic : null;
+        out.urgent = it.urgent === true;
+        out.complaint = it.complaint === true;
+      }
+      return out;
+    }),
     notes: {
       rowMode: str(notes.rowMode, 12),
       unparsedTimes: countOrNull(notes.unparsedTimes) ?? 0,

@@ -1,0 +1,80 @@
+/* 앱 틀(왼쪽 메뉴, 알림, 로그인 화면 자리)과 화면 전용 모양. 그래프와 표는 src/client/board.css 를 쓴다. */
+html, body.app { height: 100%; }
+body.app { overflow: hidden; }
+.shell { display: grid; grid-template-columns: 208px minmax(0, 1fr); height: 100vh; }
+.side { display: flex; flex-direction: column; gap: 16px; padding: 18px 12px 14px; background: var(--surface); border-right: 1px solid var(--border); min-height: 0; }
+.brand { display: grid; gap: 2px; padding: 0 8px; }
+.brand strong { font-size: 16px; }
+.brand .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs { display: grid; gap: 2px; }
+.tab { font: inherit; color: var(--ink); text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 10px; cursor: pointer; }
+.tab:hover { background: var(--plane); }
+.tab[aria-current="page"] { background: var(--plane); font-weight: 600; box-shadow: inset 3px 0 0 var(--series-1); }
+.side-foot { margin-top: auto; display: grid; gap: 6px; padding: 0 4px; }
+.side-line { margin: 0; font-size: 13px; }
+.content { overflow: auto; min-width: 0; }
+#notices { max-width: 1120px; margin: 0 auto; padding: 16px 20px 0; display: grid; gap: 10px; }
+#notices:empty { display: none; }
+#notices .banner { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+#notices .banner > div { display: grid; gap: 2px; min-width: 0; }
+#notices .banner span { overflow-wrap: anywhere; }
+.banner.info { border-left: 6px solid var(--series-1); }
+main#screen { padding-top: 18px; outline: none; }
+.screen-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+
+.btn { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--ink-2); }
+.btn.primary { background: #257de0; border-color: #257de0; color: #ffffff; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: #1c6bc4; border-color: #1c6bc4; }
+.btn.small { font-size: 13px; padding: 3px 9px; }
+.btn.wide { width: 100%; padding: 9px 12px; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.actions { margin: 10px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.good { color: var(--good); font-weight: 700; }
+
+/* 기간 선택: 그 아래 그래프에만 적용된다 */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 13px; }
+.segs { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg { font: inherit; font-size: 14px; color: var(--ink); background: none; border: 0; border-right: 1px solid var(--axis); padding: 6px 14px; cursor: pointer; }
+.seg:last-child { border-right: 0; }
+.seg[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
+h2.group .muted { font-size: 13px; margin-left: 6px; }
+
+/* 그래프 보탬 */
+.col-val { position: absolute; left: 50%; transform: translateX(-50%); margin-bottom: 3px; line-height: 1; font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; pointer-events: none; }
+.col-zero { display: block; width: 100%; max-width: 24px; height: 0; }
+.bar-track.pctval { margin-right: 7.5em; }
+.bar-row.wide { grid-template-columns: 13.5em minmax(0, 1fr); }
+.meter-row { grid-template-columns: 7em minmax(0, 1fr) 3.2em; }
+.tile .value .arrow { font-size: 0.7em; vertical-align: 0.15em; }
+td.wrap { white-space: normal; min-width: 16em; }
+
+/* 설정 */
+.chans { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 2px; }
+.chan { display: grid; grid-template-columns: minmax(8em, auto) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--grid); }
+.chan code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.chan .actions { margin: 0; }
+.form { display: grid; gap: 10px; margin-top: 8px; max-width: 640px; }
+.form h3 { margin: 8px 0 0; }
+.form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.form input:not([type="hidden"]) { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; }
+.form-msg { margin: 0; color: var(--ink); border-left: 4px solid var(--critical); padding-left: 10px; }
+.form .actions { margin: 0; }
+.opts { display: grid; gap: 8px; }
+.opt { display: flex; gap: 8px; align-items: baseline; }
+.state { margin: 0 0 4px; }
+.onboarding { display: grid; gap: 8px; }
+
+/* 로그인할 때만 보이는 관리자센터 화면 자리. 실제 화면은 메인 프로세스가 이 자리에 맞춰 올린다. */
+#login-panel { position: fixed; inset: 0; z-index: 30; background: var(--plane); display: grid; grid-template-rows: auto minmax(0, 1fr); }
+#login-panel[hidden] { display: none; }
+.login-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 14px; }
+#login-hint { color: var(--ink-2); margin-left: 8px; }
+#view-host { min-height: 0; }
+
+/* 확인 창 */
+dialog#confirm { border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; max-width: 440px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 40px rgba(0,0,0,0.25); }
+dialog#confirm::backdrop { background: rgba(0,0,0,0.35); }
+dialog#confirm p { margin: 0 0 16px; }
+dialog#confirm .actions { justify-content: flex-end; margin: 0; }

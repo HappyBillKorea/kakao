@@ -15,6 +15,8 @@ export const STATUS_LABELS = {
   done: '완료된 상담',
 };
 
+export const MOCK_COOKIE = 'MOCKSESSIONSECRET0123456789';
+
 const KST = 9 * 3_600_000;
 const kstParts = (d) => {
   const t = new Date(d.getTime() + KST);
@@ -56,6 +58,48 @@ export function defaultChats(now) {
   chats[5].preview = '어제';
   for (let i = 0; i < 26; i++) add('answered', 45 + i * 333);
   for (let i = 0; i < 8; i++) add('done', 600 + i * 2222);
+  chats.sort((a, b) => b.at - a.at);
+  return chats;
+}
+
+/**
+ * 화면 캡처와 문의 분석 확인에 쓰는 그럴듯한 상담 목록.
+ * 이름·전화번호·이메일·주소는 모두 지어낸 값이다. 이 값들이 저장되지 않는지 테스트가 확인한다.
+ */
+export const SAMPLE_SECRETS = ['김민지', '박서준', '이도윤', '최유나', '정하준', '010-2345-6789', '01098765432', 'minji.kim@example.com', 'yuna@example.co.kr', '900101-2345678', '테헤란로', '110-234-567890'];
+export function sampleChats(now) {
+  const names = ['김민지', '박서준', '이도윤', '최유나', '정하준', '강지우', '조서연', '윤예준', '장하은', '임시우', '한지민', '오주원'];
+  const chats = [];
+  let id = 5000;
+  const add = (status, minutesAgo, preview, unread = false) => {
+    id += 13;
+    chats.push({ id, status, unread, at: new Date(now.getTime() - minutesAgo * 60_000), name: names[chats.length % names.length], preview });
+  };
+  const unanswered = [
+    [12, '수강료가 얼마인가요?', true],
+    [34, '급합니다 오늘 안에 답변 부탁드려요 010-2345-6789', true],
+    [57, '다음 주 토요일 수업은 몇 시에 시작해요?', true],
+    [95, '신청은 어디서 하나요?', false],
+    [130, '환불 받고 싶은데 어떻게 하나요', true],
+    [185, '3개월 등록하면 할인되나요?', false],
+    [240, '예약 취소 가능한가요? 예약자 이름은 박서준 입니다', false],
+    [320, '카드 결제 되나요? 현금영수증은 minji.kim@example.com 으로 보내주세요', false],
+    [410, '답변이 너무 늦네요. 정말 불쾌합니다', true],
+    [640, '개강일이 언제인가요', false],
+    [870, '주차 되나요? 위치 알려주세요', false],
+    [1180, '필요한 서류가 있나요', false],
+    [1500, '왜 답이 없나요? 며칠째 기다리고 있어요 01098765432', true],
+    [1750, '가격표 좀 보내주세요 yuna@example.co.kr', false],
+    [2300, '환불 계좌는 국민 110-234-567890 최유나 입니다', false],
+    [2950, '예약 날짜 변경하고 싶어요', false],
+    [3600, '교재는 서울시 강남구 테헤란로 123 4층으로 보내주세요', false],
+    [4700, '주민번호 900101-2345678 로 등록 확인 부탁드립니다', false],
+    [6100, '안녕하세요 문의드립니다', false],
+    [9000, '결제가 안 돼요', false],
+  ];
+  for (const [m, preview, unread] of unanswered) add('unanswered', m, preview, unread);
+  for (let i = 0; i < 24; i++) add('answered', 25 + i * 290, '네 감사합니다');
+  for (let i = 0; i < 9; i++) add('done', 500 + i * 1900, '확인했습니다');
   chats.sort((a, b) => b.at - a.at);
   return chats;
 }
@@ -237,6 +281,9 @@ load(true).catch(() => {});
  * @param {number} [options.extraAuthAfterApiCalls]  목록 요청이 이만큼 지나면 추가인증을 다시 요구한다(한 번)
  * @param {boolean} [options.brokenFilters]          필터를 무시하고 항상 전체를 돌려준다
  * @param {boolean} [options.blankChatPage]          채팅 목록 자리에 알 수 없는 화면을 보여 준다
+ * @param {boolean} [options.abnormalPage]           채팅 목록 자리에 이상 접속 경고를 보여 준다
+ * @param {number} [options.tooManyAfterApiCalls]    목록 요청이 이만큼 지나면 429 로 답한다
+ * 돌려주는 객체의 options 를 바꾸면 실행 중에도 동작이 바뀐다.
  */
 export async function startMock(options = {}) {
   const o = {
@@ -253,6 +300,9 @@ export async function startMock(options = {}) {
     extraAuthAfterApiCalls: 0,
     brokenFilters: false,
     blankChatPage: false,
+    abnormalPage: false,
+    tooManyAfterApiCalls: 0,
+    cacheable: false,
     ...options,
   };
   const chats = o.chats || defaultChats(o.now);
@@ -262,7 +312,8 @@ export async function startMock(options = {}) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const send = (code, body, type = 'text/html; charset=utf-8', headers = {}) => {
-      res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', ...headers });
+      // cacheable: 브라우저가 응답을 디스크 캐시에 넣어도 된다고 알린다(앱이 캐시를 꺼 두었는지 확인용).
+      res.writeHead(code, { 'content-type': type, 'cache-control': o.cacheable && code === 200 ? 'public, max-age=3600' : 'no-store', ...headers });
       res.end(body);
     };
     const json = (code, obj) => send(code, JSON.stringify(obj), 'application/json');
@@ -277,9 +328,13 @@ export async function startMock(options = {}) {
     if (url.pathname === '/login') return send(200, loginPage());
     if (url.pathname === '/_mock/chats') {
       if (!state.session) return send(302, '', 'text/plain', { location: '/login?continue=' + encodeURIComponent(url.pathname) });
+      if (o.abnormalPage) return send(200, html('카카오계정', '<h1>비정상적인 접근이 감지되었습니다</h1><p>계정 보호를 위해 이용이 일시적으로 제한되었습니다. 본인 확인 후 다시 이용해 주세요.</p><button id="ok">확인</button><script>' + REPORT + '</script>'));
       if (o.blankChatPage) return send(200, html('파트너센터', '<h1>채널을 선택해 주세요</h1><p>관리 중인 채널이 여기에 표시됩니다.</p>'));
       if (!state.extra) return send(200, interstitialPage());
-      return send(200, chatPage({ filterUi: o.filterUi, paging: o.paging, showCounts: o.showCounts, rowIds: o.rowIds, timeAttr: o.timeAttr }));
+      // 로그인 쿠키 흉내. 값이 디스크에 평문으로 남지 않는지 확인하는 데 쓴다.
+      return send(200, chatPage({ filterUi: o.filterUi, paging: o.paging, showCounts: o.showCounts, rowIds: o.rowIds, timeAttr: o.timeAttr }), undefined, {
+        'set-cookie': `mock_session=${MOCK_COOKIE}; Max-Age=86400; Path=/; HttpOnly`,
+      });
     }
     if (url.pathname === '/api/chats') {
       stats.apiCalls++;
@@ -291,6 +346,7 @@ export async function startMock(options = {}) {
         state.reauthed = true;
         state.extra = false;
       }
+      if (o.tooManyAfterApiCalls && stats.apiCalls > o.tooManyAfterApiCalls) return json(429, { reason: 'too_many_requests' });
       if (!state.session) return json(401, { reason: 'login' });
       if (!state.extra) return json(403, { reason: 'extra_auth' });
       const wanted = (url.searchParams.get('statuses') || 'all').split(',');
@@ -319,6 +375,7 @@ export async function startMock(options = {}) {
     chatListUrl: `${origin}/_mock/chats`,
     loginUrlPattern: `^${origin.replace(/[.]/g, '\\.')}/login`,
     chats,
+    options: o,
     stats,
     state,
     human: {

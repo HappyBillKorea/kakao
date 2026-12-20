@@ -1,9 +1,10 @@
 {
   "name": "kakao-channel-board",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "카카오톡 채널 관리자센터 1:1 채팅 고객응대 현황판 (읽기 전용)",
+  "main": "app/main.js",
+  "description": "카카오톡 채널 관리자센터 1:1 채팅 고객응대 현황 (읽기 전용 데스크톱 앱과 명령줄 도구)",
   "engines": {
     "node": ">=20"
   },

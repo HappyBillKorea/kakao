@@ -26,7 +26,8 @@ async function signature(session, cfg) {
     const h = await c.frame.evaluate(inPage, { op: 'harvest', cfg: pageCfg(cfg) });
     const keys = h.items.map((i) => i.key);
     return { sig: `${keys.length}|${keys[0] || ''}|${keys[keys.length - 1] || ''}|${c.st.empty}`, busy: h.busy, c };
-  } catch {
+  } catch (e) {
+    if (e instanceof ScreenError) throw e;
     return { sig: 'navigating', busy: true, c };
   }
 }
@@ -134,7 +135,8 @@ async function selectStatus(session, cfg, key) {
   try {
     const again = await frame.evaluate(inPage, { ...arg, allowOpener: false });
     if (again.kind === 'click' && again.count != null) displayed = again.count;
-  } catch {
+  } catch (e) {
+    if (e instanceof ScreenError) throw e;
     /* 화면이 넘어가는 중이면 처음 읽은 값을 쓴다 */
   }
   return { displayed, assumed: false };
@@ -188,9 +190,13 @@ async function collectOnce(session, cfg, opts) {
   const warnings = [];
   let unansweredItems = [];
   let rowMode = 'none';
+  // rows 옵션: 문의 분석에 쓸 줄별 내용을 메모리로만 돌려준다(미응답은 이름·미리보기, 답변함은 시각).
+  const detailFor = (key) => (key === 'unanswered' ? (opts.rows ? 'full' : true) : opts.rows && key === 'answered');
+  const answeredItems = [];
   for (const key of STATUS_KEYS) {
     const sel = await selectStatus(session, cfg, key);
-    const res = await loadAll(session, cfg, key === 'unanswered');
+    const res = await loadAll(session, cfg, detailFor(key));
+    if (key === 'answered' && opts.rows) answeredItems.push(...res.map.values());
     sets[key] = new Set(res.map.keys());
     displayed[key] = sel.displayed;
     keyModes[key] = res.keyMode;
@@ -228,31 +234,44 @@ async function collectOnce(session, cfg, opts) {
 
   const tz = cfg.timezone;
   let unparsed = 0;
-  const unanswered = unansweredItems.map((it) => {
+  const parseTimes = (it) => {
     let parsed = null;
     for (const t of it.times || []) {
       parsed = parseListTime(t, collectedAt, tz);
       if (parsed) break;
     }
-    if (!parsed) unparsed++;
     // 화면에서 읽은 시각 표기 원문은 여기서 버리고, 해석한 시각만 남긴다.
     return {
-      status: 'unanswered',
-      unread: sets.unread.has(it.key),
       lastMessageAt: parsed ? parsed.start.toISOString() : null,
       lastMessageAtLatest: parsed && parsed.end.getTime() > parsed.start.getTime() ? parsed.end.toISOString() : null,
       precision: parsed ? parsed.precision : 'unknown',
     };
-  });
-  unanswered.sort((a, b) => {
+  };
+  const byOldest = (a, b) => {
     if (!a.lastMessageAt !== !b.lastMessageAt) return a.lastMessageAt ? -1 : 1;
     return (a.lastMessageAt || '').localeCompare(b.lastMessageAt || '');
+  };
+  // detail 은 분석용 줄 내용이다. 저장하는 쪽(sanitizeSnapshot)은 이 값을 받지 않는다.
+  const detail = unansweredItems.map((it) => {
+    const t = parseTimes(it);
+    if (!t.lastMessageAt) unparsed++;
+    return { key: it.key, status: 'unanswered', unread: sets.unread.has(it.key), ...t, name: it.name || '', text: it.text || '' };
   });
+  detail.sort(byOldest);
+  const unanswered = detail.map(({ status, unread, lastMessageAt, lastMessageAtLatest, precision }) => ({ status, unread, lastMessageAt, lastMessageAtLatest, precision }));
   if (unparsed) warnings.push(`미응답 ${unparsed}건은 마지막 메시지 시각을 읽지 못했습니다. config.json 의 selectors.rowTime 을 지정해 주세요.`);
 
   const counts = {};
   for (const k of STATUS_KEYS) counts[k] = sets[k].size;
+  const rows = opts.rows
+    ? {
+        unanswered: detail,
+        answered: answeredItems.map((it) => ({ key: it.key, ...parseTimes(it) })),
+        done: [...sets.done],
+      }
+    : undefined;
   return {
+    rows,
     version: 1,
     collectedAt: collectedAt.toISOString(),
     date: dayKey(collectedAt, tz),
@@ -274,7 +293,9 @@ async function collectOnce(session, cfg, opts) {
 /**
  * 브라우저를 열어 한 번 수집한다. 저장은 호출한 쪽에서 한다.
  * @param {object} cfg
- * @param {{headless?: boolean, interactive?: boolean, log?: (s: string) => void, now?: () => Date}} options
+ * @param {{headless?: boolean, interactive?: boolean, log?: (s: string) => void, now?: () => Date,
+ *   rows?: boolean, open?: (cfg: object, o: {headless: boolean}) => Promise<object>}} options
+ *   open 을 주면 그 세션을 쓴다(데스크톱 앱은 앱 안의 화면을 넘긴다). 없으면 Playwright 브라우저를 연다.
  */
 export async function collect(cfg, options = {}) {
   const opts = {
@@ -284,7 +305,7 @@ export async function collect(cfg, options = {}) {
     now: () => new Date(),
     ...options,
   };
-  const session = await openSession(cfg, { headless: opts.headless });
+  const session = await (opts.open || openSession)(cfg, { headless: opts.headless });
   try {
     for (let attempt = 1; ; attempt++) {
       try {
@@ -308,7 +329,7 @@ export async function collect(cfg, options = {}) {
 /** 로그인만 해 두는 명령. 채팅 목록이 보일 때까지 사람을 기다린다. */
 export async function loginOnly(cfg, options = {}) {
   const opts = { interactive: true, log: (s) => console.log(s), ...options };
-  const session = await openSession(cfg, { headless: Boolean(options.headless) });
+  const session = await (options.open || openSession)(cfg, { headless: Boolean(options.headless) });
   try {
     await goto(session, cfg, cfg.chatListUrl);
     await ensureReady(session, cfg, opts);
@@ -320,7 +341,7 @@ export async function loginOnly(cfg, options = {}) {
 /** 화면 구조를 글자를 가린 채로 뽑는다. 선택자를 맞출 때 쓴다. */
 export async function probe(cfg, options = {}) {
   const opts = { interactive: true, log: (s) => console.log(s), ...options };
-  const session = await openSession(cfg, { headless: Boolean(options.headless) });
+  const session = await (options.open || openSession)(cfg, { headless: Boolean(options.headless) });
   try {
     await goto(session, cfg, cfg.chatListUrl);
     let state = 'unknown';

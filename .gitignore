@@ -7,3 +7,7 @@ node_modules/
 config.json
 data/
 out/
+
+# 설치 파일을 만들 때 생기는 것들.
+.build/
+dist/

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카카오 채널 고객응대 현황</title>
+<link rel="stylesheet" href="../../src/client/board.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="viz-root app">
+<div class="shell">
+  <nav class="side" aria-label="화면 이동">
+    <div class="brand"><strong>고객응대 현황</strong><span id="channel-name" class="muted"></span></div>
+    <div class="tabs">
+      <button type="button" class="tab" data-nav="dashboard">현황</button>
+      <button type="button" class="tab" data-nav="stats">통계</button>
+      <button type="button" class="tab" data-nav="analysis">상담 분석</button>
+      <button type="button" class="tab" data-nav="settings">설정</button>
+    </div>
+    <div class="side-foot">
+      <p id="login-state" class="side-line"></p>
+      <p id="quota" class="side-line muted"></p>
+      <button type="button" id="collect" class="btn primary wide" data-act="collect">지금 수집</button>
+      <p id="collect-note" class="side-line muted"></p>
+    </div>
+  </nav>
+  <div class="content">
+    <div id="notices" aria-live="polite"></div>
+    <main id="screen" tabindex="-1"></main>
+  </div>
+</div>
+<section id="login-panel" hidden aria-label="관리자센터 로그인">
+  <div class="login-bar">
+    <div><strong>관리자센터 로그인</strong> <span id="login-hint"></span></div>
+    <button type="button" class="btn" data-act="login-close">닫기</button>
+  </div>
+  <div id="view-host"></div>
+</section>
+<dialog id="confirm" aria-labelledby="confirm-text">
+  <p id="confirm-text"></p>
+  <div class="actions"><button type="button" class="btn" data-confirm-no>취소</button> <button type="button" class="btn primary" data-confirm-yes>확인</button></div>
+</dialog>
+<script src="../../src/client/board.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

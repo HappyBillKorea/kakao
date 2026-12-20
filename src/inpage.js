@@ -139,7 +139,45 @@ export function inPage({ op, cfg, labels = [], otherLabels = [], details = false
       if (/time|stamp|date|-at$/i.test(at.name) && /^\d{10,13}$|^\d{4}-\d{2}-\d{2}T/.test(at.value)) times.push(at.value);
     }
     if (tEl) times.push(norm(tEl.textContent));
-    return { times: times.filter((t) => t && t.length <= 40) };
+    const out = { times: times.filter((t) => t && t.length <= 40) };
+    if (details === 'full') Object.assign(out, rowTexts(row, tEl));
+    return out;
+  }
+
+  /**
+   * 줄에서 고객 이름과 마지막 메시지 미리보기를 고른다. 문의 유형을 분류하는 데만 쓰고,
+   * 부른 쪽에서 분류가 끝나면 버린다(저장하지 않는다).
+   */
+  function rowTexts(row, tEl) {
+    const pick = (s) => {
+      try {
+        const el = s ? row.querySelector(s) : null;
+        return el ? norm(el.textContent) : '';
+      } catch {
+        return '';
+      }
+    };
+    let name = pick(sel.rowName);
+    let text = pick(sel.rowPreview);
+    if (!name || !text) {
+      // 글자가 직접 들어 있는 요소만 본다. 시각 칸과 숫자만 있는 배지(읽지 않은 수)는 뺀다.
+      const blocks = [];
+      for (const el of qsa('*', row)) {
+        if (el === tEl || (tEl && tEl.contains(el))) continue;
+        const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && norm(n.nodeValue));
+        if (!own || !visible(el)) continue;
+        if (blocks.some((b) => b.el.contains(el))) continue;
+        const t = norm(el.textContent);
+        if (!t || /^[\d,+]+$/.test(t)) continue;
+        blocks.push({ el, t });
+      }
+      if (!name && blocks.length > 1) name = blocks[0].t;
+      if (!text) {
+        const rest = blocks.filter((b) => b.t !== name);
+        text = rest.reduce((best, b) => (b.t.length > best.length ? b.t : best), '');
+      }
+    }
+    return { name: name.slice(0, 60), text: text.slice(0, 300) };
   }
 
   const re = (list) => new RegExp(list.join('|'));
@@ -191,6 +229,7 @@ export function inPage({ op, cfg, labels = [], otherLabels = [], details = false
     const authRe = re(cfg.extraAuthTextPatterns);
     const emptyRe = re(cfg.emptyStateTextPatterns);
     const errorRe = re(cfg.errorTextPatterns);
+    const abnormalRe = cfg.abnormalTextPatterns && cfg.abnormalTextPatterns.length ? re(cfg.abnormalTextPatterns) : null;
     const shortText = (el) => {
       const t = norm(el.textContent);
       return t.length <= 80 ? t : '';
@@ -211,7 +250,9 @@ export function inPage({ op, cfg, labels = [], otherLabels = [], details = false
     const authText = chrome.some((el) => !el.closest(NAV) && authRe.test(shortText(el)));
     const empty = sel.emptyState ? qsa(sel.emptyState).some(visible) : chrome.some((el) => emptyRe.test(shortText(el)));
     const error = chrome.some((el) => errorRe.test(shortText(el)));
-    return { rows: rows.length, rowMode: mode, authDialog, authText, empty, error };
+    // 이상 접속 경고. 채팅 줄 안의 글자(고객 메시지)는 보지 않는다.
+    const abnormal = Boolean(abnormalRe) && chrome.some((el) => !el.closest(NAV) && abnormalRe.test(shortText(el)));
+    return { rows: rows.length, rowMode: mode, authDialog, authText, empty, error, abnormal };
   }
 
   // -------------------------------------------------------------- harvest

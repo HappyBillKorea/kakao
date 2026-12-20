@@ -32,6 +32,12 @@ export class ScreenError extends Error {
     this.code = code;
   }
 }
+/** 관리자센터가 이상 접속 경고를 보였다. 즉시 멈추고, 경고를 넘기려 하지 않는다. */
+export class AbnormalAccess extends ScreenError {
+  constructor(message) {
+    super('abnormal_access', message);
+  }
+}
 
 const HUMAN_TEXT = {
   login: {
@@ -46,6 +52,10 @@ const HUMAN_TEXT = {
   },
 };
 
+const ABNORMAL_TEXT =
+  '관리자센터가 이상 접속 경고를 표시해 수집을 즉시 중단했습니다. 이번 집계는 저장하지 않았습니다. ' +
+  '평소 쓰는 브라우저로 관리자센터에 들어가 계정 상태를 직접 확인해 주세요.';
+
 /** 페이지 안으로 넘기는 설정. 직렬화할 수 있는 값만 고른다. */
 export function pageCfg(cfg) {
   return {
@@ -54,12 +64,13 @@ export function pageCfg(cfg) {
     filterOpenerLabels: cfg.filterOpenerLabels,
     chatLinkPattern: cfg.chatLinkPattern,
     extraAuthTextPatterns: cfg.extraAuthTextPatterns,
+    abnormalTextPatterns: cfg.abnormalTextPatterns,
     emptyStateTextPatterns: cfg.emptyStateTextPatterns,
     errorTextPatterns: cfg.errorTextPatterns,
   };
 }
 
-function maskPath(pathname) {
+export function maskPath(pathname) {
   return pathname
     .split('/')
     .map((seg) => (/\d/.test(seg) || seg.startsWith('_') || seg.length > 24 ? ':id' : seg))
@@ -127,23 +138,29 @@ export async function goto(session, cfg, url) {
 
 /**
  * 지금 화면이 무엇인지 판별한다.
- * @returns {{state: 'chat_list'|'login'|'extra_auth'|'error_screen'|'unknown'|'loading', frame?: import('playwright').Frame, st?: object}}
+ * @returns {{state: 'chat_list'|'login'|'extra_auth'|'abnormal'|'error_screen'|'unknown'|'loading', frame?: import('playwright').Frame, st?: object}}
  */
 export async function classify(session, cfg) {
   const page = session.page;
   const url = page.url();
-  if (cfg.loginUrlPatterns.some((p) => new RegExp(p).test(url))) return { state: 'login' };
+  const onLogin = cfg.loginUrlPatterns.some((p) => new RegExp(p).test(url));
   let best = null;
+  let abnormal = false;
   for (const frame of page.frames()) {
     let st;
     try {
       st = await frame.evaluate(inPage, { op: 'state', cfg: pageCfg(cfg) });
-    } catch {
+    } catch (e) {
+      if (e instanceof ScreenError) throw e; // 중단 신호(이상 접속, 취소)는 그대로 올린다
       continue; // 페이지가 넘어가는 중
     }
+    if (st.abnormal) abnormal = true;
     const score = st.authDialog ? 4 : st.rows > 0 ? 3 : st.empty ? 2 : st.authText ? 1 : 0;
     if (!best || score > best.score) best = { frame, st, score };
   }
+  // 이상 접속 경고는 로그인 화면에 뜨는 경우가 많으므로 다른 판별보다 먼저 본다.
+  if (abnormal) return { state: 'abnormal' };
+  if (onLogin) return { state: 'login' };
   if (!best) return { state: 'loading' };
   const { frame, st } = best;
   if (st.authDialog) return { state: 'extra_auth', frame, st };
@@ -168,6 +185,7 @@ export async function ensureReady(session, cfg, { interactive, log }) {
   let renavs = 0;
   for (;;) {
     const c = await classify(session, cfg);
+    if (c.state === 'abnormal') throw new AbnormalAccess(ABNORMAL_TEXT);
     if (c.state === 'chat_list') {
       if (waitingFor) log(`${HUMAN_TEXT[waitingFor].title}: 완료를 확인했습니다. 이어서 진행합니다.`);
       return c;
@@ -225,9 +243,11 @@ export async function ensureReady(session, cfg, { interactive, log }) {
 /** 수집 중 확인용. 로그인이 풀렸거나 추가인증이 떴으면 Interrupted 를 던진다. */
 export async function checkpoint(session, cfg) {
   let c = await classify(session, cfg);
+  if (c.state === 'abnormal') throw new AbnormalAccess(ABNORMAL_TEXT);
   if (needsHuman(c.state)) {
     await session.page.waitForTimeout(Math.min(1500, cfg.limits.humanConfirmMs));
     c = await classify(session, cfg);
+    if (c.state === 'abnormal') throw new AbnormalAccess(ABNORMAL_TEXT);
     if (needsHuman(c.state)) throw new Interrupted(c.state);
   }
   return c;

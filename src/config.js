@@ -51,6 +51,11 @@ export const DEFAULTS = {
   // 줄 안의 채팅방 링크 주소 모양. 줄을 구분하는 고유 키로만 쓰고 저장하지 않는다.
   chatLinkPattern: '/chats/[^/?#]+',
 
+  // 수집한 집계를 현황판 서버로 보낼 때 쓴다. 토큰은 환경변수 BOARD_UPLOAD_TOKEN 으로 줘도 된다.
+  upload: {
+    url: '',
+    token: '',
+  },
   readOnly: {
     // 수집 중에 이 정규식에 맞는 주소로 가는 GET 이외의 요청을 막는다.
     blockUrlPatterns: [],

@@ -8,6 +8,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "start": "node src/server.js",
     "login": "node src/cli.js login",
     "collect": "node src/cli.js collect",
     "dashboard": "node src/cli.js dashboard",

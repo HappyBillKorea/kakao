@@ -84,7 +84,7 @@ export function renderDashboard(data, cfg) {
 
   let body;
   if (!latest) {
-    body = '<section class="card empty"><p>아직 수집한 자료가 없습니다. <code>npm run collect</code> 를 실행하면 여기에 현황이 나타납니다.</p></section>';
+    body = '<section class="card empty"><p>아직 수집한 자료가 없습니다. PC에서 <code>npm run collect</code> 를 실행하면 여기에 현황이 나타납니다.</p></section>';
   } else {
     const cmp = compareWithPrevious(history, latest.date);
     const od = overdueCounts(latest, cfg.overdueHours);

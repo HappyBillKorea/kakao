@@ -134,6 +134,49 @@ export function recordFailure(cfg, { reason, message, at = new Date() }) {
   });
 }
 
+export function sanitizeHistory(history) {
+  const days = {};
+  const src = history && typeof history.days === 'object' && history.days ? history.days : {};
+  for (const date of Object.keys(src).sort().slice(-400)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const d = src[date] || {};
+    const counts = {};
+    for (const k of STATUS_KEYS) counts[k] = countOrNull(d.counts && d.counts[k]) ?? 0;
+    days[date] = {
+      date,
+      collectedAt: isoOrNull(d.collectedAt),
+      counts,
+      overdue: countOrNull(d.overdue) ?? 0,
+      overduePossible: countOrNull(d.overduePossible) ?? 0,
+      runs: countOrNull(d.runs) ?? 1,
+    };
+  }
+  return { version: 1, days };
+}
+
+export function sanitizeStatus(status) {
+  if (!status || typeof status !== 'object') return null;
+  return {
+    ok: status.ok === true,
+    lastAttemptAt: isoOrNull(status.lastAttemptAt),
+    lastSuccessAt: isoOrNull(status.lastSuccessAt),
+    reason: status.reason ? str(status.reason, 40).replace(/[^a-z_]/g, '') : null,
+    message: status.message ? str(status.message, 500) : null,
+  };
+}
+
+/** 현황판 서버가 받은 자료를 저장한다. 들어온 값은 모두 허용 목록으로 다시 거른다. */
+export function importBoardData(cfg, payload) {
+  const f = files(cfg.dataDir);
+  const latest = payload && payload.latest ? sanitizeSnapshot(payload.latest) : null;
+  if (latest && (!latest.collectedAt || !latest.date)) throw new Error('latest 에 수집 시각이 없습니다.');
+  const status = sanitizeStatus(payload && payload.status);
+  if (latest) saveJson(f.latest, latest);
+  saveJson(f.history, sanitizeHistory(payload && payload.history));
+  if (status && status.lastAttemptAt) saveJson(f.status, status);
+  return { days: Object.keys(sanitizeHistory(payload && payload.history).days).length, hasLatest: Boolean(latest) };
+}
+
 export function loadBoardData(cfg) {
   const f = files(cfg.dataDir);
   return {
